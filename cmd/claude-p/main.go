@@ -65,6 +65,7 @@ func realMain(argv []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		ExtraArgs:       opts.Passthrough,
 		Verbose:         opts.Verbose,
 		TimeoutMs:       uint64(opts.TimeoutSeconds) * msPerSecond,
+		ClaudePath:      opts.ClaudePath,
 		Debug:           opts.Debug,
 	})
 	if err != nil {

@@ -71,6 +71,8 @@ type Options struct {
 	Verbose                    bool
 	TimeoutSeconds             uint32
 	Debug                      bool
+	ClaudePath                 string
+	HasClaudePath              bool
 	ShowHelp                   bool
 	ShowVersion                bool
 	Passthrough                []string
@@ -96,6 +98,7 @@ Options:
   --verbose                       Verbose output (required for stream-json)
   --timeout <seconds>             Wrapper wall-time cap (default: 300)
   --debug                         Wrapper debug logs to stderr
+  --claude-path <path>             Testing only: use an alternate claude binary
   -h, --help                      Print this help
   -v, --version                   Print version
 
@@ -205,6 +208,13 @@ func Parse(argv []string) (Options, error) {
 			opts.Verbose = true
 		case a == "--debug":
 			opts.Debug = true
+		case a == "--claude-path":
+			i++
+			v, err := needValue(i, a)
+			if err != nil {
+				return opts, err
+			}
+			opts.ClaudePath, opts.HasClaudePath = v, true
 		case a == "--timeout":
 			i++
 			v, err := needValue(i, a)

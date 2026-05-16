@@ -2,9 +2,12 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -125,6 +128,130 @@ func TestResolvePromptHonorsByteLimit(t *testing.T) {
 	}
 	if len(got) != maxPromptBytes {
 		t.Fatalf("len=%d want %d", len(got), maxPromptBytes)
+	}
+}
+
+func buildFakeClaudeBinary(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	name := "fake-claude"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	out := filepath.Join(dir, name)
+	cmd := exec.Command("go", "build", "-o", out, "github.com/jmadore-payfacto/claude-p-go/cmd/fake-claude")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("build fake-claude: %v\n%s", err, output)
+	}
+	return out
+}
+
+func TestRealMainAtlasJSONFlagsWithFakeClaude(t *testing.T) {
+	fakeClaude := buildFakeClaudeBinary(t)
+	argvPath := filepath.Join(t.TempDir(), "argv.json")
+	t.Setenv("FAKE_CLAUDE_ARGV_PATH", argvPath)
+	t.Setenv("FAKE_CLAUDE_REPLY", "atlas-json-ok")
+	t.Setenv("FAKE_CLAUDE_SESSION_ID", "atlas-session")
+
+	workDir := t.TempDir()
+	promptFile := filepath.Join(workDir, "system.md")
+	mcpFile := filepath.Join(workDir, "mcp.json")
+	if err := os.WriteFile(promptFile, []byte("system prompt"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(mcpFile, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	code := realMain([]string{
+		"--claude-path", fakeClaude,
+		"--output-format", "json",
+		"--model", "sonnet",
+		"--max-turns", "3",
+		"--allowedTools", "Read,Edit",
+		"--dangerously-skip-permissions",
+		"--session-id", "atlas-session",
+		"--cwd", workDir,
+		"--verbose",
+		"--append-system-prompt-file", promptFile,
+		"--strict-mcp-config",
+		"--mcp-config", mcpFile,
+		"hello atlas",
+	}, strings.NewReader(""), &stdout, &stderr)
+	if code != exitSuccess {
+		t.Fatalf("exit %d stderr=%q stdout=%q", code, stderr.String(), stdout.String())
+	}
+
+	var result map[string]any
+	if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {
+		t.Fatalf("stdout is not json: %v\n%s", err, stdout.String())
+	}
+	if result["type"] != "result" || result["result"] != "atlas-json-ok" || result["session_id"] != "atlas-session" {
+		t.Fatalf("unexpected result: %+v", result)
+	}
+
+	data, err := os.ReadFile(argvPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var childArgv []string
+	if err := json.Unmarshal(data, &childArgv); err != nil {
+		t.Fatal(err)
+	}
+	wantInOrder := []string{
+		"--settings",
+		"--model", "sonnet",
+		"--max-turns", "3",
+		"--allowedTools", "Read,Edit",
+		"--dangerously-skip-permissions",
+		"--session-id", "atlas-session",
+		"--verbose",
+		"--append-system-prompt-file", promptFile,
+		"--strict-mcp-config",
+		"--mcp-config", mcpFile,
+	}
+	assertSubsequence(t, childArgv, wantInOrder)
+}
+
+func TestRealMainAtlasStreamJSONWithFakeClaude(t *testing.T) {
+	fakeClaude := buildFakeClaudeBinary(t)
+	t.Setenv("FAKE_CLAUDE_REPLY", "atlas-stream-ok")
+	t.Setenv("FAKE_CLAUDE_SESSION_ID", "atlas-stream-session")
+
+	var stdout, stderr bytes.Buffer
+	code := realMain([]string{
+		"--claude-path", fakeClaude,
+		"--output-format=stream-json",
+		"--verbose",
+		"hello stream",
+	}, strings.NewReader(""), &stdout, &stderr)
+	if code != exitSuccess {
+		t.Fatalf("exit %d stderr=%q stdout=%q", code, stderr.String(), stdout.String())
+	}
+	lines := strings.Split(strings.TrimSpace(stdout.String()), "\n")
+	if len(lines) < 3 {
+		t.Fatalf("expected replay plus result lines, got %d: %q", len(lines), stdout.String())
+	}
+	var last map[string]any
+	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &last); err != nil {
+		t.Fatalf("last line is not json: %v\n%s", err, lines[len(lines)-1])
+	}
+	if last["type"] != "result" || last["result"] != "atlas-stream-ok" {
+		t.Fatalf("unexpected final result: %+v", last)
+	}
+}
+
+func assertSubsequence(t *testing.T, got, want []string) {
+	t.Helper()
+	pos := 0
+	for _, token := range got {
+		if pos < len(want) && token == want[pos] {
+			pos++
+		}
+	}
+	if pos != len(want) {
+		t.Fatalf("argv missing subsequence\nwant: %v\ngot:  %v", want, got)
 	}
 }
 

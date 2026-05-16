@@ -46,6 +46,12 @@ type settings struct {
 }
 
 func main() {
+	if path := os.Getenv("FAKE_CLAUDE_ARGV_PATH"); path != "" {
+		if err := writeArgv(path, os.Args[1:]); err != nil {
+			die("write argv: %v", err)
+		}
+	}
+
 	settingsJSON := findSettings(os.Args[1:])
 	if settingsJSON == "" {
 		die("missing --settings")
@@ -88,6 +94,17 @@ func main() {
 	if err := fireHook(stopCmd, string(stopPayload)); err != nil {
 		die("fire Stop: %v", err)
 	}
+}
+
+func writeArgv(path string, argv []string) error {
+	data, err := json.MarshalIndent(argv, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(path, append(data, '\n'), 0o600)
 }
 
 func findSettings(argv []string) string {

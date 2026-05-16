@@ -243,6 +243,19 @@ func TestParseVerboseDebug(t *testing.T) {
 	}
 }
 
+func TestParseClaudePath(t *testing.T) {
+	o, err := Parse([]string{"--claude-path", "/tmp/fake-claude", "hi"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.ClaudePath != "/tmp/fake-claude" || !o.HasClaudePath {
+		t.Fatalf("got %+v", o)
+	}
+	if o.Prompt != "hi" {
+		t.Fatalf("prompt: %q", o.Prompt)
+	}
+}
+
 func TestParseUnknownLongFlagNoArg(t *testing.T) {
 	o, err := Parse([]string{"--solo-flag", "--known-next"})
 	if err != nil {
