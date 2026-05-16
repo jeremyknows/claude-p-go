@@ -27,6 +27,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 )
 
@@ -81,6 +82,10 @@ func main() {
 	transcriptPath, err := writeTranscript(sessionID, reply)
 	if err != nil {
 		die("write transcript: %v", err)
+	}
+	if os.Getenv("FAKE_CLAUDE_MISSING_TRANSCRIPT") == "1" {
+		transcriptPath = filepath.Join(os.TempDir(), "fake-claude-missing-transcript.jsonl")
+		_ = os.Remove(transcriptPath)
 	}
 
 	stopPayload, err := json.Marshal(map[string]any{
@@ -163,6 +168,17 @@ func writeTranscript(sessionID, reply string) (string, error) {
 		return "", err
 	}
 	path := filepath.Join(dir, "session.jsonl")
+	usage := map[string]any{
+		"input_tokens":                envUint64("FAKE_CLAUDE_INPUT_TOKENS", 1),
+		"output_tokens":               envUint64("FAKE_CLAUDE_OUTPUT_TOKENS", 1),
+		"cache_read_input_tokens":     envUint64("FAKE_CLAUDE_CACHE_READ_INPUT_TOKENS", 0),
+		"cache_creation_input_tokens": envUint64("FAKE_CLAUDE_CACHE_CREATION_INPUT_TOKENS", 0),
+	}
+	isError := os.Getenv("FAKE_CLAUDE_IS_ERROR") == "1"
+	subtype := "success"
+	if isError {
+		subtype = "error"
+	}
 	lines := []map[string]any{
 		{"type": "system", "subtype": "init", "session_id": sessionID},
 		{
@@ -170,8 +186,19 @@ func writeTranscript(sessionID, reply string) (string, error) {
 			"session_id": sessionID,
 			"message": map[string]any{
 				"content": []map[string]any{{"type": "text", "text": reply}},
-				"usage":   map[string]any{"input_tokens": 1, "output_tokens": 1},
+				"usage":   usage,
 			},
+		},
+		{
+			"type":            "result",
+			"subtype":         subtype,
+			"session_id":      sessionID,
+			"result":          reply,
+			"is_error":        isError,
+			"num_turns":       1,
+			"total_cost_usd":  envFloat64("FAKE_CLAUDE_TOTAL_COST_USD", 0),
+			"duration_api_ms": envUint64("FAKE_CLAUDE_DURATION_API_MS", 0),
+			"usage":           usage,
 		},
 	}
 	f, err := os.Create(path)
@@ -209,6 +236,30 @@ func envOr(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+func envUint64(key string, fallback uint64) uint64 {
+	v := os.Getenv(key)
+	if v == "" {
+		return fallback
+	}
+	parsed, err := strconv.ParseUint(v, 10, 64)
+	if err != nil {
+		return fallback
+	}
+	return parsed
+}
+
+func envFloat64(key string, fallback float64) float64 {
+	v := os.Getenv(key)
+	if v == "" {
+		return fallback
+	}
+	parsed, err := strconv.ParseFloat(v, 64)
+	if err != nil {
+		return fallback
+	}
+	return parsed
 }
 
 func die(format string, args ...any) {

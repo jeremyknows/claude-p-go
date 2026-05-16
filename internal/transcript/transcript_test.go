@@ -54,8 +54,8 @@ func TestMultipleTurnsLastWins(t *testing.T) {
 }
 
 func TestResultEventWins(t *testing.T) {
-	jsonl := `{"type":"assistant","session_id":"r","message":{"content":[{"type":"text","text":"draft"}]}}
-{"type":"result","subtype":"success","session_id":"r","result":"final","is_error":false,"num_turns":2,"total_cost_usd":0.0421,"duration_api_ms":9120}
+	jsonl := `{"type":"assistant","session_id":"r","message":{"content":[{"type":"text","text":"draft"}],"usage":{"input_tokens":1,"output_tokens":1}}}
+{"type":"result","subtype":"success","session_id":"r","result":"final","is_error":false,"num_turns":2,"total_cost_usd":0.0421,"duration_api_ms":9120,"usage":{"input_tokens":11,"output_tokens":7,"cache_read_input_tokens":5,"cache_creation_input_tokens":3}}
 `
 	s, err := Parse([]byte(jsonl))
 	if err != nil {
@@ -75,6 +75,9 @@ func TestResultEventWins(t *testing.T) {
 	}
 	if s.DurationAPIMs != 9120 {
 		t.Fatalf("dur: %d", s.DurationAPIMs)
+	}
+	if s.Usage.InputTokens != 11 || s.Usage.OutputTokens != 7 || s.Usage.CacheReadInputTokens != 5 || s.Usage.CacheCreationInputTokens != 3 {
+		t.Fatalf("usage: %+v", s.Usage)
 	}
 }
 

@@ -110,6 +110,12 @@ func Parse(bytesIn []byte) (Summary, error) {
 			if raw, ok := obj["duration_api_ms"]; ok {
 				_ = json.Unmarshal(raw, &durationAPIMs)
 			}
+			if raw, ok := obj["usage"]; ok {
+				var resultUsage Usage
+				if json.Unmarshal(raw, &resultUsage) == nil {
+					usage = resultUsage
+				}
+			}
 		}
 	}
 

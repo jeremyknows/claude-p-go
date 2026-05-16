@@ -414,10 +414,9 @@ func sendPrompt(ptyFile pty.Pty, opts Options) sessionState {
 	return stateAwaitingStop
 }
 
-// loadSummary reads the transcript with retry, falling back to the Stop
-// payload's `last_assistant_message` if the transcript never materialises.
-// The Stop hook can fire a few milliseconds before claude flushes the
-// assistant message line into the transcript.
+// loadSummary reads the transcript with retry. A missing or unparsable
+// transcript fails closed instead of trusting Stop payload fallback text, so
+// callers do not emit Atlas-visible JSON from an unverified transcript source.
 func loadSummary(transcriptPath, stopPayload string) (transcript.Summary, error) {
 	return loadSummaryBudgeted(transcriptPath, stopPayload, transcriptRetries, transcriptRetryInterval)
 }
@@ -426,19 +425,7 @@ func loadSummaryBudgeted(transcriptPath, stopPayload string, attempts int, inter
 	if s, ok := readTranscriptWithBudget(transcriptPath, attempts, interval); ok {
 		return s, nil
 	}
-	if stopPayload == "" {
-		return transcript.Summary{}, ErrTranscriptUnavailable
-	}
-	text, ok := hook.ExtractLastAssistantMessage(stopPayload)
-	if !ok {
-		return transcript.Summary{}, ErrTranscriptUnavailable
-	}
-	sid, _ := hook.ExtractSessionID(stopPayload)
-	return transcript.Summary{
-		FinalText: text,
-		SessionID: sid,
-		NumTurns:  1,
-	}, nil
+	return transcript.Summary{}, ErrTranscriptUnavailable
 }
 
 type sessionState int

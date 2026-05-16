@@ -201,17 +201,11 @@ func TestLoadSummaryFromTranscript(t *testing.T) {
 	}
 }
 
-func TestLoadSummaryFallbackToPayload(t *testing.T) {
+func TestLoadSummaryFallbackPayloadFailsClosed(t *testing.T) {
 	payload := `{"last_assistant_message":"fallback-text","session_id":"abc"}`
-	s, err := loadSummaryBudgeted("/no/such/transcript.jsonl", payload, 1, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if s.FinalText != "fallback-text" || s.SessionID != "abc" {
-		t.Fatalf("got %+v", s)
-	}
-	if s.NumTurns != 1 {
-		t.Fatalf("NumTurns=%d", s.NumTurns)
+	_, err := loadSummaryBudgeted("/no/such/transcript.jsonl", payload, 1, 0)
+	if !errors.Is(err, ErrTranscriptUnavailable) {
+		t.Fatalf("expected ErrTranscriptUnavailable, got %v", err)
 	}
 }
 
