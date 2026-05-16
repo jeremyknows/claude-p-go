@@ -324,3 +324,58 @@ func TestHelpTextMentionsKeyFlags(t *testing.T) {
 		}
 	}
 }
+
+func TestParseAtlasForwardingMatrix(t *testing.T) {
+	o, err := Parse([]string{
+		"--resume=resume-session",
+		"--continue",
+		"--session-id=session-123",
+		"--cwd=/atlas/work",
+		"--allowed-tools=Read,Edit",
+		"--unknown-flag", "unknown-value",
+		"--append-system-prompt-file", "/tmp/system.md",
+		"--strict-mcp-config",
+		"--mcp-config", "/tmp/mcp.json",
+		"atlas prompt",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.ResumeSession != "resume-session" || !o.HasResumeSession {
+		t.Fatalf("resume parse: %+v", o)
+	}
+	if !o.Continue {
+		t.Fatalf("continue parse: %+v", o)
+	}
+	if o.SessionID != "session-123" || !o.HasSessionID {
+		t.Fatalf("session-id parse: %+v", o)
+	}
+	if o.Cwd != "/atlas/work" || !o.HasCwd {
+		t.Fatalf("cwd parse: %+v", o)
+	}
+	if o.AllowedTools != "Read,Edit" || !o.HasAllowedTools {
+		t.Fatalf("allowed-tools parse: %+v", o)
+	}
+	if o.Prompt != "atlas prompt" || !o.HasPrompt {
+		t.Fatalf("prompt parse: %+v", o)
+	}
+	wantPassthrough := []string{
+		"--unknown-flag", "unknown-value",
+		"--append-system-prompt-file", "/tmp/system.md",
+		"--strict-mcp-config",
+		"--mcp-config", "/tmp/mcp.json",
+	}
+	if strings.Join(o.Passthrough, "\x00") != strings.Join(wantPassthrough, "\x00") {
+		t.Fatalf("passthrough\nwant: %v\ngot:  %v", wantPassthrough, o.Passthrough)
+	}
+}
+
+func TestParseAllowedToolsCanonicalEquals(t *testing.T) {
+	o, err := Parse([]string{"--allowedTools=Bash"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.AllowedTools != "Bash" || !o.HasAllowedTools {
+		t.Fatalf("got %+v", o)
+	}
+}

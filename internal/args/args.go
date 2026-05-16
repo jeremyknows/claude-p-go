@@ -172,6 +172,10 @@ func Parse(argv []string) (Options, error) {
 				return opts, err
 			}
 			opts.AllowedTools, opts.HasAllowedTools = v, true
+		case strings.HasPrefix(a, "--allowedTools="):
+			opts.AllowedTools, opts.HasAllowedTools = a[len("--allowedTools="):], true
+		case strings.HasPrefix(a, "--allowed-tools="):
+			opts.AllowedTools, opts.HasAllowedTools = a[len("--allowed-tools="):], true
 		case a == "--dangerously-skip-permissions":
 			opts.DangerouslySkipPermissions = true
 		case a == "--resume":
@@ -181,6 +185,8 @@ func Parse(argv []string) (Options, error) {
 				return opts, err
 			}
 			opts.ResumeSession, opts.HasResumeSession = v, true
+		case strings.HasPrefix(a, "--resume="):
+			opts.ResumeSession, opts.HasResumeSession = a[len("--resume="):], true
 		case a == "--continue" || a == "-c":
 			opts.Continue = true
 		case a == "--session-id":
@@ -190,6 +196,8 @@ func Parse(argv []string) (Options, error) {
 				return opts, err
 			}
 			opts.SessionID, opts.HasSessionID = v, true
+		case strings.HasPrefix(a, "--session-id="):
+			opts.SessionID, opts.HasSessionID = a[len("--session-id="):], true
 		case a == "--cwd":
 			i++
 			v, err := needValue(i, a)
@@ -197,6 +205,8 @@ func Parse(argv []string) (Options, error) {
 				return opts, err
 			}
 			opts.Cwd, opts.HasCwd = v, true
+		case strings.HasPrefix(a, "--cwd="):
+			opts.Cwd, opts.HasCwd = a[len("--cwd="):], true
 		case a == "--input-file":
 			i++
 			v, err := needValue(i, a)

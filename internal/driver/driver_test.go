@@ -52,6 +52,41 @@ func TestBuildArgvPassthrough(t *testing.T) {
 	}
 }
 
+func TestBuildArgvAtlasForwardingMatrix(t *testing.T) {
+	argv := BuildArgv("claude", "{}", Options{
+		Prompt:           "x",
+		AllowedTools:     "Read,Edit",
+		HasAllowedTools:  true,
+		ResumeSession:    "resume-session",
+		HasResumeSession: true,
+		Continue:         true,
+		SessionID:        "session-123",
+		HasSessionID:     true,
+		Verbose:          true,
+		ExtraArgs: []string{
+			"--unknown-flag", "unknown-value",
+			"--append-system-prompt-file", "/tmp/system.md",
+			"--strict-mcp-config",
+			"--mcp-config", "/tmp/mcp.json",
+		},
+	})
+	wantInOrder := []string{
+		"claude", "--settings", "{}",
+		"--allowedTools", "Read,Edit",
+		"--resume", "resume-session",
+		"--continue",
+		"--session-id", "session-123",
+		"--verbose",
+		"--unknown-flag", "unknown-value",
+		"--append-system-prompt-file", "/tmp/system.md",
+		"--strict-mcp-config",
+		"--mcp-config", "/tmp/mcp.json",
+	}
+	if !slices.Equal(argv, wantInOrder) {
+		t.Fatalf("argv\nwant: %v\ngot:  %v", wantInOrder, argv)
+	}
+}
+
 func TestRunEmptyPromptRejected(t *testing.T) {
 	_, err := Run(Options{})
 	if !errors.Is(err, ErrNoPromptSupplied) {
